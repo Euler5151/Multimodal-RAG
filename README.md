@@ -9,7 +9,7 @@ Multimodal-RAG/
 ├── main.py                  # CLI: build / query / chat
 ├── index_builder.py         # DOCX 表格转 MD + 图片 caption 融合 + 视频多帧
 ├── multimodal_embeddings.py # tongyi-embedding-vision-plus 统一空间 + VL caption
-├── multimodal_retriever.py  # 文字侧 Hybrid + Rerank | 媒体侧 L2 + Media intent
+├── multimodal_retriever.py  # 文字侧 Hybrid + Rerank | 媒体侧 Media intent + 相对 margin
 ├── config.yaml              # 多模态融合权重 + 两路检索参数
 ├── requirements.txt
 └── data/
@@ -45,7 +45,7 @@ python main.py query "老人票价优惠"        # 混合
 | **统一图文视频 Embedding** | `tongyi-embedding-vision-plus` 把文字、图片、视频编码到同一个 1152 维空间，一个 FAISS 索引搞定 |
 | **VL caption 融合** | qwen3-vl-plus 给图片生成中文 caption，向量 = caption 文本向量 × 0.7 + 图片视觉向量 × 0.3 |
 | **视频多帧平均** | 视频抽关键帧 → 每帧 embedding 取平均 → 与视频描述等权融合 |
-| **Media intent 检测** | 内置关键词词表 (海报 / 图 / 视频 / 封面 / 长什么样 ...) + L2 距离阈值，决定是否触发媒体检索 |
+| **Media intent 检测** | 关键词词表决定是否尝试媒体检索；最佳媒体相对最佳文本的 L2 距离 margin ≥ 0.05 才进入 context |
 | **DOCX 表格转 Markdown** | 复杂 Word 表格自动转 MD，便于文本侧 Hybrid 检索 |
 | **文字侧复用项目一底座** | HybridSearch + BM25 加权 + LocalReranker 三件套自动生效 |
 
@@ -54,9 +54,9 @@ python main.py query "老人票价优惠"        # 混合
 ```
 用户 query
   ├─ [text 侧] MultiQuery → HybridSearch → LocalReranker → LLM 回答
-  └─ [media 侧] Media intent 检测 (关键词 + L2 阈值)
+  └─ [media 侧] Media intent 检测 (关键词 + 相对 margin)
                     │
-                    ├─ 触发 → FAISS L2 检索媒体 → 合并进 context
+                    ├─ 触发 → FAISS L2 检索 → margin 达标才合并进 context
                     └─ 不触发 → 跳过
 ```
 

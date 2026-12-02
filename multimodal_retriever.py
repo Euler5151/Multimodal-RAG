@@ -11,7 +11,7 @@
 ├─────────────────────────────────────────────────────────────┤
 │  图片 / 视频                                                   │
 │  ├── query 关键词检测是否有"图片/看看/视频"意图                 │
-│  └── L2 距离阈值过滤 (threshold=1.6) → 取最接近的 1 个          │
+│  └── 相对 margin: 最佳媒体需明显近于最佳文本 → 取最接近的 1 个    │
 └─────────────────────────────────────────────────────────────┘
 """
 
@@ -77,7 +77,7 @@ class TextHybridRetriever:
     为什么只对 text?
     - 图片/视频的 BM25 没法建 (没有可分词的内容)
     - 图文视频向量已在同一 FAISS index 里, 但 Hybrid 时只关心文字召回
-    - 媒体走另一条路: L2 直接搜 + Media intent 关键词过滤
+    - 媒体走另一条路: L2 检索 + Media intent + 相对 margin 过滤
     """
 
     def __init__(self, text_chunks: List[str], embedding_func, alpha: float = 0.5):
@@ -152,7 +152,7 @@ class TextHybridRetriever:
 
 
 # ============================================================
-# 媒体侧: Media intent 检测 + L2 阈值过滤
+# 媒体侧: Media intent 检测 + 相对 margin 过滤
 # ============================================================
 
 def detect_media_intent(query: str, image_keywords: List[str], video_keywords: List[str]) -> tuple:
@@ -174,10 +174,16 @@ def search_media(
     metadata: List[Dict[str, Any]],
     want_image: bool,
     want_video: bool,
-    distance_threshold: float = 1.6,
+    relative_margin: float = 0.05,
 ) -> Dict[str, Optional[Dict[str, Any]]]:
     """
-    媒体检索: 全 index 搜一遍, 按 type 过滤, L2 距离阈值内取最近的 1 个
+    媒体检索: 全 index 搜一遍, 找出图片 / 视频各自的最佳候选。
+
+    使用相对 margin 判定是否返回:
+        最佳媒体必须比最佳文本至少近 relative_margin, 即
+        best_text_distance - best_media_distance >= relative_margin
+
+    这样媒体只有在"明显比文本更贴近 query"时才会被带回, 不依赖固定 L2 阈值。
 
     返回:
         {"image": {...} or None, "video": {...} or None}
@@ -189,30 +195,41 @@ def search_media(
 
     distances, indices = faiss_index.search(query_vec, faiss_index.ntotal)
 
-    for rank, (idx, dist) in enumerate(zip(indices[0], distances[0])):
+    # 记录 text / image / video 各自最近的一个候选; FAISS 返回已按距离升序
+    best: Dict[str, Optional[tuple]] = {"text": None, "image": None, "video": None}
+    needed_types = {"text"}
+    if want_image:
+        needed_types.add("image")
+    if want_video:
+        needed_types.add("video")
+
+    for idx, dist in zip(indices[0], distances[0]):
         if idx == -1:
             continue
-        m = metadata[idx]
+        mtype = metadata[idx]["type"]
+        if mtype in best and best[mtype] is None:
+            best[mtype] = (float(dist), int(idx))
 
-        if want_image and m["type"] == "image" and dist < distance_threshold:
-            if result["image"] is None:
-                result["image"] = {
-                    **m,
-                    "distance": float(dist),
-                    "similarity": distance_to_similarity(dist),
-                }
-
-        if want_video and m["type"] == "video" and dist < distance_threshold:
-            if result["video"] is None:
-                result["video"] = {
-                    **m,
-                    "distance": float(dist),
-                    "similarity": distance_to_similarity(dist),
-                }
-
-        # 两边都找到了就提前停
-        if result["image"] and result["video"]:
+        if all(best[t] is not None for t in needed_types):
             break
+
+    text_dist = best["text"][0] if best["text"] is not None else None
+
+    for key, wanted in (("image", want_image), ("video", want_video)):
+        if not wanted or best[key] is None:
+            continue
+
+        dist, idx = best[key]
+        # 没有文本候选时 (纯媒体库), 不存在可比较的文本参照, 直接接受最佳媒体
+        margin = None if text_dist is None else text_dist - dist
+        if margin is None or margin >= relative_margin:
+            result[key] = {
+                **metadata[idx],
+                "distance": dist,
+                "similarity": distance_to_similarity(dist),
+                "margin": margin,
+                "text_distance": text_dist,
+            }
 
     return result
 
@@ -301,12 +318,12 @@ class MultimodalRetriever:
         reranker: Optional[LocalReranker] = None,
         image_keywords: List[str] = None,
         video_keywords: List[str] = None,
-        distance_threshold: float = 1.6,
+        relative_margin: float = 0.05,
     ):
         self.kb = kb
         self.embedder = embedder
         self.reranker = reranker
-        self.distance_threshold = distance_threshold
+        self.relative_margin = relative_margin
 
         # 关键字词表
         self.image_keywords = image_keywords or ["图片", "海报", "照片", "看看", "长什么样", "图"]
@@ -382,12 +399,12 @@ class MultimodalRetriever:
         # ---- 媒体侧 ----
         media = search_media(
             query_vec, self.kb.faiss_index, self.kb.metadata,
-            want_image, want_video, self.distance_threshold,
+            want_image, want_video, self.relative_margin,
         )
         for key in ("image", "video"):
             if media[key]:
                 m = media[key]
-                print(f"  [媒体] {key}: dist={m['distance']:.4f}, sim={m['similarity']:.4f}, content[:60]={m['content'][:60]}")
+                print(f"  [媒体] {key}: dist={m['distance']:.4f}, sim={m['similarity']:.4f}, margin={m['margin']}, content[:60]={m['content'][:60]}")
 
         return {
             "text_docs": text_docs,

@@ -4,7 +4,7 @@ Multimodal-RAG 主入口
 
 子命令:
     python main.py build            -- DOCX + 图片 + 视频 → FAISS 多模态索引
-    python main.py query "问题文本"   -- 多模态问答 (文字走 Hybrid+Rerank, 媒体走 L2+关键词)
+    python main.py query "问题文本"   -- 多模态问答 (文字走 Hybrid+Rerank, 媒体走 L2+关键词+相对 margin)
     python main.py chat             -- 交互式多轮
 
 使用示例:
@@ -111,7 +111,7 @@ def cmd_query(query_text: str, cfg):
         reranker=reranker,
         image_keywords=cfg["retriever"]["media"]["image_keywords"],
         video_keywords=cfg["retriever"]["media"]["video_keywords"],
-        distance_threshold=cfg["retriever"]["media"]["distance_threshold"],
+        relative_margin=cfg["retriever"]["media"]["relative_margin"],
     )
 
     # 检索

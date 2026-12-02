@@ -33,7 +33,7 @@ retriever:
     num_queries: 2
     initial_k: 10
     final_k: 3
-  # 媒体侧: 关键词检测 + L2 距离阈值
+  # 媒体侧: 关键词检测 + 相对 margin 过滤
   media:
     # 图片意图关键词
     image_keywords:
@@ -49,8 +49,9 @@ retriever:
       - 录像
       - 影片
       - 播放
-    # L2 距离阈值 (向量已归一化, 1.6 约等于余弦相似度 > -0.28)
-    distance_threshold: 1.6
+    # 相对 margin: 最佳媒体必须比最佳文本至少近这么多才返回
+    # 例如 best_text_dist=1.30, best_image_dist=0.90, margin=0.40 -> 返回图片
+    relative_margin: 0.05
 
 # ============= LLM 配置 =============
 llm:
