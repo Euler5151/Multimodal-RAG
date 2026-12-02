@@ -12,6 +12,9 @@ Multimodal-RAG/
 ├── multimodal_retriever.py  # 文字侧 Hybrid + Rerank | 媒体侧 Media intent + 相对 margin
 ├── config.yaml              # 多模态融合权重 + 两路检索参数
 ├── requirements.txt
+├── benchmarks/
+│   ├── eval_media.py        # 媒体 margin 正反例与阈值对比
+│   └── media_eval.jsonl     # 12 条媒体召回标注
 └── data/
     ├── knowledge_base/
     │   ├── *.docx           # 文本知识
@@ -53,12 +56,22 @@ python main.py query "老人票价优惠"        # 混合
 
 ```
 用户 query
-  ├─ [text 侧] MultiQuery → HybridSearch → LocalReranker → LLM 回答
+  ├─ [text 侧] HybridSearch → LocalReranker → LLM 回答
   └─ [media 侧] Media intent 检测 (关键词 + 相对 margin)
                     │
                     ├─ 触发 → FAISS L2 检索 → margin 达标才合并进 context
                     └─ 不触发 → 跳过
 ```
+
+## 媒体召回评估
+
+```bash
+python benchmarks/eval_media.py
+```
+
+评估复用真实 Embedding、FAISS 和 `search_media`，不调用文本生成模型。当前标注集包含5条正例和7条反例，其中1条同时触发图片与视频意图。
+
+默认 `relative_margin=0.05` 的结果为 **12/12、正例5/5、误召回0**。阈值 `-0.3` 出现1个误召回，`0.3` 和 `0.5` 分别漏掉1个和2个正例；但 `0～0.2` 在当前小样本上同为满分，因此结果支持保留默认值，不代表已经证明 `0.05` 最优。扩充媒体库后应重新运行评估。
 
 ## 适合场景
 

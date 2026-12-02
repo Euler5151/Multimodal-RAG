@@ -29,8 +29,6 @@ retriever:
   # 文字侧: HybridSearch + Reranker (和项目一一致)
   text:
     hybrid_alpha: 0.5
-    multi_query_enabled: true
-    num_queries: 2
     initial_k: 10
     final_k: 3
   # 媒体侧: 关键词检测 + 相对 margin 过滤

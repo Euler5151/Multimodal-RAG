@@ -1,0 +1,12 @@
+{"id":"p01_halloween","query":"万圣节海报长什么样","expected":{"image":"2-万圣节.jpeg","video":null}}
+{"id":"p02_family","query":"全家福海报上有什么","expected":{"image":"1-聚在一起说奇妙.jpg","video":null}}
+{"id":"p03_car_video","query":"有没有汽车剐蹭的视频","expected":{"image":null,"video":"car.mp4"}}
+{"id":"p04_halloween_paraphrase","query":"给我看看万圣节宣传图片","expected":{"image":"2-万圣节.jpeg","video":null}}
+{"id":"p05_car_paraphrase","query":"播放车辆剐蹭的录像","expected":{"image":null,"video":"car.mp4"}}
+{"id":"n01_ticket_image","query":"给我看看门票价格的图片","expected":{"image":null,"video":null}}
+{"id":"n02_refund_video","query":"门票退改规则的视频","expected":{"image":null,"video":null}}
+{"id":"n03_hotel_photo","query":"有没有酒店会员制度的照片","expected":{"image":null,"video":null}}
+{"id":"n04_parade_video","query":"播放花车巡游的影片","expected":{"image":null,"video":null}}
+{"id":"n05_senior_poster","query":"看看老人票价规定的海报","expected":{"image":null,"video":null}}
+{"id":"n06_pass_video","query":"有没有年卡优惠的录像","expected":{"image":null,"video":null}}
+{"id":"n07_dual_intent","query":"看看门票优惠的影片","expected":{"image":null,"video":null}}
