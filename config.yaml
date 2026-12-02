@@ -1,0 +1,78 @@
+# -*- coding: utf-8 -*-
+# Multimodal-RAG 统一配置
+
+# ============= Embedding 配置 =============
+# 统一图文视频空间模型 (必选, 多模态项目核心)
+embedding:
+  multimodal_model: tongyi-embedding-vision-plus
+  # 图片 caption / 视频描述 用 VL 模型生成中文描述, 再和图片向量加权融合
+  vl_model: qwen3-vl-plus
+  # 图片向量与 caption 向量融合权重 (0.3 图像 + 0.7 文本, 因为查询都是文本)
+  image_fusion_alpha: 0.3
+  # 视频向量与描述向量融合权重 (等权)
+  video_fusion_alpha: 0.5
+
+# ============= Reranker (文字侧) =============
+reranker:
+  enabled: true
+  model_dir: D:/M/models/BAAI/bge-reranker-large
+  top_k: 5
+
+# ============= 切片配置 (文字侧) =============
+splitter:
+  chunk_size: 500
+  chunk_overlap: 50
+  min_chunk_len: 50
+
+# ============= 检索配置 =============
+retriever:
+  # 文字侧: HybridSearch + Reranker (和项目一一致)
+  text:
+    hybrid_alpha: 0.5
+    multi_query_enabled: true
+    num_queries: 2
+    initial_k: 10
+    final_k: 3
+  # 媒体侧: 关键词检测 + L2 距离阈值
+  media:
+    # 图片意图关键词
+    image_keywords:
+      - 图片
+      - 海报
+      - 照片
+      - 看看
+      - 长什么样
+      - 图
+    # 视频意图关键词
+    video_keywords:
+      - 视频
+      - 录像
+      - 影片
+      - 播放
+    # L2 距离阈值 (向量已归一化, 1.6 约等于余弦相似度 > -0.28)
+    distance_threshold: 1.6
+
+# ============= LLM 配置 =============
+llm:
+  provider: dashscope
+  model: qwen-plus
+  qa_prompt: |
+    你是一个垂直领域的客服助手. 请根据以下背景知识回答用户问题.
+
+    【背景知识】
+    {context}
+
+    【用户问题】
+    {query}
+
+    【回答要求】
+    1. 只能基于背景知识回答, 不要编造
+    2. 如果有相关图片/视频, 请在回答末尾标注 [相关图片: path] 或 [相关视频: url]
+    3. 回答简洁明了
+
+# ============= 路径配置 =============
+paths:
+  knowledge_base_dir: data/knowledge_base
+  vector_dir: data/vectors
+  # HuggingFace 镜像
+  hf_endpoint: https://hf-mirror.com
