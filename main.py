@@ -78,14 +78,15 @@ def _get_llm_completion(model: str = "qwen-plus"):
     return completion
 
 
-def cmd_query(query_text: str, cfg):
+def _build_query_retriever(cfg):
+    """构建多模态检索器, 封装 Embedding / FAISS / Reranker 等查询组件"""
     from multimodal_embeddings import MultimodalEmbedder
     from multimodal_retriever import MultimodalKnowledgeBase, MultimodalRetriever, LocalReranker
 
     save_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), cfg["paths"]["vector_dir"])
     if not os.path.exists(os.path.join(save_dir, "index.faiss")):
         print(f"错误: 未找到索引 {save_dir}/index.faiss, 请先运行 python main.py build")
-        return
+        return None
 
     # 组件
     embedder = MultimodalEmbedder(
@@ -113,6 +114,20 @@ def cmd_query(query_text: str, cfg):
         video_keywords=cfg["retriever"]["media"]["video_keywords"],
         relative_margin=cfg["retriever"]["media"]["relative_margin"],
     )
+    return retriever
+
+
+def cmd_query(query_text: str, cfg, retriever=None):
+    save_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), cfg["paths"]["vector_dir"])
+    if not os.path.exists(os.path.join(save_dir, "index.faiss")):
+        print(f"错误: 未找到索引 {save_dir}/index.faiss, 请先运行 python main.py build")
+        return
+
+    # 单次查询现场构建; 多轮对话传入已构建的检索器复用
+    if retriever is None:
+        retriever = _build_query_retriever(cfg)
+        if retriever is None:
+            return
 
     # 检索
     result = retriever.search(
@@ -171,6 +186,8 @@ def cmd_chat(args, cfg):
     print("\n=== Multimodal-RAG 交互式对话 ===")
     print("输入问题回车, 输入 quit 退出\n")
 
+    retriever = None
+
     while True:
         try:
             user_input = input("你: ").strip()
@@ -184,7 +201,13 @@ def cmd_chat(args, cfg):
         if user_input.lower() in ("clear", "清空"):
             print("已清空"); continue
 
-        cmd_query(user_input, cfg)
+        # 首次有效提问时构建, 后续轮次复用 Embedding / FAISS / Reranker
+        if retriever is None:
+            retriever = _build_query_retriever(cfg)
+            if retriever is None:
+                return
+
+        cmd_query(user_input, cfg, retriever=retriever)
 
 
 # ============================================================
