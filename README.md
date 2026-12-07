@@ -76,3 +76,7 @@ python benchmarks/eval_media.py
 ## 适合场景
 
 文旅 / 客服 / 教育等需要"文字和图像在同一个知识库里检索"的场景。
+
+## 许可
+
+本项目采用 [MIT](LICENSE) 许可证。
