@@ -76,6 +76,8 @@ python benchmarks/eval_media.py
 
 评估复用真实 Embedding、FAISS 和 `search_media`，不调用文本生成模型。当前标注集包含5条正例和7条反例，其中1条同时触发图片与视频意图。
 
+媒体素材（图片）不随仓库发布，`data/vectors/` 也不入库；复现前需把图片放入 `data/knowledge_base/images/` 并重新运行 `python main.py build`（评测中的汽车剐蹭视频走 `index_builder.py` 内置 URL）。下面的 12/12 是在本地媒体库上的结果。
+
 默认 `relative_margin=0.05` 的结果为 **12/12、正例5/5、误召回0**。阈值 `-0.3` 出现1个误召回，`0.3` 和 `0.5` 分别漏掉1个和2个正例；但 `0～0.2` 在当前小样本上同为满分，因此结果支持保留默认值，不代表已经证明 `0.05` 最优。扩充媒体库后应重新运行评估。
 
 ## 适合场景

@@ -15,7 +15,8 @@ embedding:
 # ============= Reranker (文字侧) =============
 reranker:
   enabled: true
-  model_dir: D:/M/models/BAAI/bge-reranker-large
+  # 留空则依次扫描本地常见路径, 找不到再从 HuggingFace 下载
+  model_dir: ""
   top_k: 5
 
 # ============= 切片配置 (文字侧) =============
