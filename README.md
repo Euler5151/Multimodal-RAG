@@ -2,6 +2,22 @@
 
 > 多模态 RAG 助手 —— tongyi-embedding-vision-plus 统一图文视频空间 + VL caption 融合 + Media intent 关键词检测
 
+## 项目定位与核心优势
+
+四个项目里唯一处理非文本模态的一环：解决「文字检索找不到图、更找不到视频」的问题，把三种模态放进同一个向量空间。
+
+| 优势 | 具体做法与实测 |
+|------|----------------|
+| **统一图文视频 Embedding** | `tongyi-embedding-vision-plus` 把文字、图片、视频编码到同一个 1152 维空间，一个 FAISS 索引同时承载三种模态，不需要为每种模态维护独立库 |
+| **VL caption 融合** | qwen3-vl-plus 为图片生成中文 caption，最终向量 = caption 文本向量 × 0.7 + 图片视觉向量 × 0.3，兼顾语义可检索性与视觉细节 |
+| **视频多帧平均** | 视频抽关键帧后逐帧编码取平均，再与视频描述等权融合，避免单帧遮挡或模糊导致召回失败 |
+| **Media intent 门控** | 关键词词表先判断是否值得走媒体检索，再用「媒体相对最佳文本的 L2 距离 margin ≥ 0.05」二次把关，只有媒体确实更贴近查询才进 context |
+| **可验证的误召回控制** | 12 条标注（5 正例 / 7 反例）实测 12/12、正例 5/5、误召回 0；阈值 `-0.3` 出现误召回、`0.3`/`0.5` 出现漏检，说明门控确实在起作用 |
+| **文字侧复用成熟底座** | 文本检索直接复用 LocalRAG-Pro 的 HybridSearch + Reranker，多模态只做增量，不重造轮子 |
+| **DOCX 表格转 Markdown** | Word 里的复杂表格自动转 Markdown 再切片，避免表格被切碎后端检索失效 |
+
+**在四个项目中的定位**：它是模态扩展层；检索质量由 LocalRAG-Pro 保证，多引擎编排在 Enterprise，表格类难点在 Table-RAG。
+
 ## 目录结构
 
 ```
@@ -40,17 +56,6 @@ python main.py query "门票多少钱"          # 纯文本
 python main.py query "万圣节海报长什么样"  # 图片意图
 python main.py query "老人票价优惠"        # 混合
 ```
-
-## 核心亮点
-
-| 能力 | 说明 |
-|------|------|
-| **统一图文视频 Embedding** | `tongyi-embedding-vision-plus` 把文字、图片、视频编码到同一个 1152 维空间，一个 FAISS 索引搞定 |
-| **VL caption 融合** | qwen3-vl-plus 给图片生成中文 caption，向量 = caption 文本向量 × 0.7 + 图片视觉向量 × 0.3 |
-| **视频多帧平均** | 视频抽关键帧 → 每帧 embedding 取平均 → 与视频描述等权融合 |
-| **Media intent 检测** | 关键词词表决定是否尝试媒体检索；最佳媒体相对最佳文本的 L2 距离 margin ≥ 0.05 才进入 context |
-| **DOCX 表格转 Markdown** | 复杂 Word 表格自动转 MD，便于文本侧 Hybrid 检索 |
-| **文字侧复用项目一底座** | HybridSearch + BM25 加权 + LocalReranker 三件套自动生效 |
 
 ## 两路检索
 
